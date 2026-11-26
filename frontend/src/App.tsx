@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   FolderOpenOutlined,
+  GlobalOutlined,
   HistoryOutlined,
   LockOutlined,
   LogoutOutlined,
@@ -9,7 +10,9 @@ import {
   SunOutlined,
 } from '@ant-design/icons';
 import { Button, ConfigProvider, Form, Input, Layout, Menu, Modal, Space, Tooltip, Typography, message, theme } from 'antd';
+import enUS from 'antd/locale/en_US';
 import ruRU from 'antd/locale/ru_RU';
+import { useTranslation } from 'react-i18next';
 import { api, setAdminToken } from './api';
 import { Projects } from './components/Projects';
 import { Reports } from './components/Reports';
@@ -21,15 +24,16 @@ const themeStorageKey = 'allure-hub-theme';
 
 type Page = 'projects' | 'reports' | 'settings';
 
-const pageTitles: Record<Page, string> = {
-  reports: 'История запусков',
-  projects: 'Проекты',
-  settings: 'Настройки хранения',
-};
-
 const initialProjectFilter = new URLSearchParams(window.location.search).get('project') || undefined;
 
 export default function App() {
+  const { t, i18n } = useTranslation();
+  const isEnglish = i18n.resolvedLanguage === 'en';
+  const pageTitles: Record<Page, string> = {
+    reports: t('app.pages.reports'),
+    projects: t('app.pages.projects'),
+    settings: t('app.pages.settings'),
+  };
   const [isAdmin, setIsAdmin] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
@@ -81,19 +85,19 @@ export default function App() {
         if (data.type !== 'report-status') return;
         const key = `report-${data.report_id}`;
         if (data.status === 'restoring') {
-          message.loading({ key, content: 'Отчёт распаковывается…', duration: 0 });
+          message.loading({ key, content: t('notifications.restoring'), duration: 0 });
         } else if (data.status === 'ready' && data.error) {
-          message.error({ key, content: `Не удалось архивировать отчёт: ${data.error}` });
+          message.error({ key, content: t('notifications.archiveError', { error: data.error }) });
         } else if (data.status === 'ready') {
           message.success({
             key,
-            content: <span>Отчёт готов. <a href={data.url}>Открыть</a></span>,
+            content: <span>{t('notifications.reportReady')} <a href={data.url}>{t('notifications.open')}</a></span>,
             duration: 6,
           });
         } else if (data.status === 'archived' && data.error) {
-          message.error({ key, content: `Не удалось распаковать отчёт: ${data.error}` });
+          message.error({ key, content: t('notifications.restoreError', { error: data.error }) });
         } else if (data.status === 'archived') {
-          message.success({ key, content: 'Отчёт архивирован' });
+          message.success({ key, content: t('notifications.archived') });
         }
         setRefreshKey((value) => value + 1);
       };
@@ -108,7 +112,7 @@ export default function App() {
       if (reconnect) clearTimeout(reconnect);
       socket?.close();
     };
-  }, []);
+  }, [t]);
 
   const login = async ({ token }: { token: string }) => {
     setLoggingIn(true);
@@ -135,7 +139,7 @@ export default function App() {
 
   return (
     <ConfigProvider
-      locale={ruRU}
+      locale={isEnglish ? enUS : ruRU}
       theme={{
         algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
@@ -162,7 +166,7 @@ export default function App() {
               <path fillRule="evenodd" clipRule="evenodd" d="M16 3.5 28.5 27h-6.1l-1.8-3.9h-9.2L9.6 27H3.5L16 3.5Zm0 8.6-2.4 5h4.8l-2.4-5Z" fill="currentColor" />
               <path d="m23.7 4.6 4.1 4.1-3.1 3.1-4.1-4.1 3.1-3.1Z" fill="currentColor" opacity="0.55" />
             </svg>
-            <div><span>Allure Hub</span><small>Test reports</small></div>
+            <div><span>Allure Hub</span><small>{t('app.subtitle')}</small></div>
           </div>
           <Menu
             mode="inline"
@@ -171,9 +175,9 @@ export default function App() {
               if (key === 'reports' || key === 'projects' || key === 'settings') setPage(key);
             }}
             items={[
-              { key: 'reports', icon: <HistoryOutlined />, label: 'Обзор' },
-              { key: 'projects', icon: <FolderOpenOutlined />, label: 'Проекты' },
-              { key: 'settings', icon: <SettingOutlined />, label: 'Настройки' },
+              { key: 'reports', icon: <HistoryOutlined />, label: t('app.nav.reports') },
+              { key: 'projects', icon: <FolderOpenOutlined />, label: t('app.nav.projects') },
+              { key: 'settings', icon: <SettingOutlined />, label: t('app.nav.settings') },
             ]}
           />
 
@@ -182,20 +186,29 @@ export default function App() {
           <Header className="app-header">
             <Typography.Text strong className="header-title">{pageTitles[page]}</Typography.Text>
             <Space size={8} className="header-actions">
-              <Tooltip title={isDark ? 'Светлая тема' : 'Тёмная тема'}>
+              <Tooltip title={t('language.switchAria')}>
+                <Button
+                  icon={<GlobalOutlined />}
+                  onClick={() => void i18n.changeLanguage(isEnglish ? 'ru' : 'en')}
+                  aria-label={t('language.switchAria')}
+                >
+                  <span className="header-action-label">{isEnglish ? 'RU' : 'EN'}</span>
+                </Button>
+              </Tooltip>
+              <Tooltip title={isDark ? t('app.lightTheme') : t('app.darkTheme')}>
                 <Button
                   icon={isDark ? <SunOutlined /> : <MoonOutlined />}
                   onClick={() => setIsDark((value) => !value)}
-                  aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
+                  aria-label={isDark ? t('app.enableLight') : t('app.enableDark')}
                 />
               </Tooltip>
               {isAdmin ? (
                 <Button icon={<LogoutOutlined />} onClick={logout}>
-                  <span className="header-action-label">Завершить управление</span>
+                  <span className="header-action-label">{t('app.finishAdmin')}</span>
                 </Button>
               ) : (
                 <Button icon={<LockOutlined />} onClick={() => setLoginOpen(true)}>
-                  <span className="header-action-label">Администрирование</span>
+                  <span className="header-action-label">{t('app.admin')}</span>
                 </Button>
               )}
             </Space>
@@ -223,18 +236,18 @@ export default function App() {
         </Layout>
         <Modal
           open={loginOpen}
-          title="Режим администрирования"
+          title={t('app.adminTitle')}
           footer={null}
           onCancel={() => setLoginOpen(false)}
         >
           <Typography.Paragraph type="secondary">
-            Просмотр доступен без токена. Авторизация нужна для управления проектами и ключами.
+            {t('app.adminDescription')}
           </Typography.Paragraph>
           <Form onFinish={(values) => void login(values)} layout="vertical">
-            <Form.Item name="token" label="Токен администратора" rules={[{ required: true, message: 'Введите токен' }]}>
+            <Form.Item name="token" label={t('app.adminToken')} rules={[{ required: true, message: t('app.enterToken') }]}>
               <Input.Password prefix={<LockOutlined />} placeholder="ALLURE_HUB_ADMIN_TOKEN" autoFocus />
             </Form.Item>
-            <Button type="primary" htmlType="submit" loading={loggingIn} block>Войти</Button>
+            <Button type="primary" htmlType="submit" loading={loggingIn} block>{t('app.login')}</Button>
           </Form>
         </Modal>
       </Layout>

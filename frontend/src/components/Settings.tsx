@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { SaveOutlined } from '@ant-design/icons';
 import { Alert, Button, Descriptions, Form, InputNumber, Typography, message } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { formatBytes } from '../format';
 import type { Meta, Stats } from '../types';
@@ -23,6 +24,7 @@ interface SettingsFormValues {
 const mib = 1024 ** 2;
 
 export function Settings({ refreshKey, isAdmin }: SettingsProps) {
+  const { t } = useTranslation();
   const [form] = Form.useForm<SettingsFormValues>();
   const [stats, setStats] = useState<Stats>({ projects: 0, reports: 0, size_bytes: 0 });
   const [saving, setSaving] = useState(false);
@@ -57,7 +59,7 @@ export function Settings({ refreshKey, isAdmin }: SettingsProps) {
           cleanup_interval_seconds: values.cleanup_interval_seconds,
         }),
       });
-      message.success('Настройки сохранены и применены');
+      message.success(t('settings.saved'));
     } catch (error) {
       message.error((error as Error).message);
     } finally {
@@ -69,25 +71,24 @@ export function Settings({ refreshKey, isAdmin }: SettingsProps) {
     <div>
       <div className="page-heading">
         <div>
-          <Typography.Title level={2}>Хранение</Typography.Title>
-          <Typography.Text type="secondary">Глобальные ограничения сервиса</Typography.Text>
+          <Typography.Title level={2}>{t('settings.title')}</Typography.Title>
+          <Typography.Text type="secondary">{t('settings.subtitle')}</Typography.Text>
         </div>
         {isAdmin && (
           <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={() => form.submit()}>
-            Сохранить
+            {t('common.save')}
           </Button>
         )}
       </div>
       <Alert
         type="info"
         showIcon
-        message="Изменения применяются сразу. Редактирование доступно только администратору."
+        message={t('settings.info')}
       />
-      <Descriptions bordered column={{ xs: 1, sm: 2 }} className="settings-list" title="Система">
-
-        <Descriptions.Item label="Проекты">{stats.projects}</Descriptions.Item>
-        <Descriptions.Item label="Сохранённые отчёты">{stats.reports}</Descriptions.Item>
-        <Descriptions.Item label="Занято на диске">{formatBytes(stats.size_bytes)}</Descriptions.Item>
+      <Descriptions bordered column={{ xs: 1, sm: 2 }} className="settings-list" title={t('settings.system')}>
+        <Descriptions.Item label={t('settings.projects')}>{stats.projects}</Descriptions.Item>
+        <Descriptions.Item label={t('settings.storedReports')}>{stats.reports}</Descriptions.Item>
+        <Descriptions.Item label={t('settings.diskUsed')}>{formatBytes(stats.size_bytes)}</Descriptions.Item>
       </Descriptions>
       <Form
         form={form}
@@ -99,43 +100,43 @@ export function Settings({ refreshKey, isAdmin }: SettingsProps) {
       >
         <Form.Item
           name="default_retention_days"
-          label="Срок хранения по умолчанию, дней"
-          extra="Действует на новые отчёты. 0: бессрочно."
+          label={t('settings.retentionDefault')}
+          extra={t('settings.retentionExtra')}
           rules={[{ required: true }]}
         >
           <InputNumber min={0} max={3650} precision={0} />
         </Form.Item>
         <Form.Item
           name="archive_after_days"
-          label="Архивировать после, дней"
-          extra="Отсчитывается от создания или последнего просмотра. 0: не архивировать."
+          label={t('settings.archiveAfter')}
+          extra={t('settings.archiveAfterExtra')}
           rules={[{ required: true }]}
         >
           <InputNumber min={0} max={3650} precision={0} />
         </Form.Item>
         <Form.Item
           name="max_reports_per_project"
-          label="Максимум отчётов на проект"
-          extra="0: без ограничения. Применяется при загрузке и очистке."
+          label={t('settings.maxReports')}
+          extra={t('settings.maxReportsExtra')}
           rules={[{ required: true }]}
         >
           <InputNumber min={0} max={100000} precision={0} />
         </Form.Item>
         <Form.Item
           name="cleanup_interval_seconds"
-          label="Интервал фоновой очистки, секунд"
-          extra="Новое значение используется после текущего цикла."
+          label={t('settings.cleanupInterval')}
+          extra={t('settings.cleanupExtra')}
           rules={[{ required: true }]}
         >
           <InputNumber min={60} step={60} precision={0} />
         </Form.Item>
-        <Form.Item name="max_upload_mb" label="Максимальный архив загрузки, МиБ" rules={[{ required: true }]}>
+        <Form.Item name="max_upload_mb" label={t('settings.maxUpload')} rules={[{ required: true }]}>
           <InputNumber min={1} precision={0} />
         </Form.Item>
-        <Form.Item name="max_extracted_mb" label="Максимум после распаковки, МиБ" rules={[{ required: true }]}>
+        <Form.Item name="max_extracted_mb" label={t('settings.maxExtracted')} rules={[{ required: true }]}>
           <InputNumber min={1} precision={0} />
         </Form.Item>
-        <Form.Item name="max_files_per_report" label="Максимум файлов в отчёте" rules={[{ required: true }]}>
+        <Form.Item name="max_files_per_report" label={t('settings.maxFiles')} rules={[{ required: true }]}>
           <InputNumber min={1} precision={0} />
         </Form.Item>
       </Form>

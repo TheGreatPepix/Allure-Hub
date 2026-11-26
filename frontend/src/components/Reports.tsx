@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons';
 import { Button, Input, Popconfirm, Select, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
 import type { ColumnsType, TablePaginationConfig, TableProps } from 'antd/es/table';
+import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { formatBytes, formatDate } from '../format';
 import type { Project, Report, ReportList, ReportSortField, ReportSortOrder } from '../types';
@@ -23,6 +24,7 @@ interface ReportsProps {
 }
 
 export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChange }: ReportsProps) {
+  const { t } = useTranslation();
   const [reports, setReports] = useState<ReportList>({ items: [], total: 0, page: 1, page_size: 20 });
   const [projects, setProjects] = useState<Project[]>([]);
   const [branch, setBranch] = useState<string>();
@@ -61,7 +63,7 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
 
   const restore = async (report: Report) => {
     const key = `report-${report.id}`;
-    message.loading({ key, content: 'Отчёт поставлен в очередь на распаковку…', duration: 0 });
+    message.loading({ key, content: t('reports.queuedRestore'), duration: 0 });
     try {
       await api(`/reports/${report.id}/restore`, { method: 'POST' });
       await load();
@@ -72,7 +74,7 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
 
   const archive = async (report: Report) => {
     const key = `report-${report.id}`;
-    message.loading({ key, content: 'Отчёт архивируется…', duration: 0 });
+    message.loading({ key, content: t('reports.archiving'), duration: 0 });
     try {
       await api(`/reports/${report.id}/archive`, { method: 'POST' });
       await load();
@@ -84,7 +86,7 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
   const remove = async (report: Report) => {
     try {
       await api<void>(`/reports/${report.id}`, { method: 'DELETE' });
-      message.success('Отчёт удалён');
+      message.success(t('reports.deleted'));
       if (reports.items.length === 1 && page > 1) {
         setPage((value) => value - 1);
       } else {
@@ -99,10 +101,13 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
   const columnSortOrder = (field: ReportSortField) => (
     sortBy === field ? (sortOrder === 'asc' ? 'ascend' : 'descend') : null
   );
+  const reportTitle = (report: Report) => report.title || (
+    report.pipeline_id ? `Pipeline #${report.pipeline_id}` : t('reports.fallback', { id: report.id.slice(0, 8) })
+  );
 
   const columns: ColumnsType<Report> = [
     {
-      title: 'Запуск',
+      title: t('reports.run'),
       dataIndex: 'title',
       key: 'title',
       width: 260,
@@ -112,13 +117,11 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
         <div>
           {report.status === 'ready' ? (
             <Typography.Link href={report.url} target="_blank" rel="noopener noreferrer" strong>
-              {report.title || (report.pipeline_id ? `Pipeline #${report.pipeline_id}` : `Отчёт ${report.id.slice(0, 8)}`)}
+              {reportTitle(report)}
               {' '}<ExportOutlined />
             </Typography.Link>
           ) : (
-            <Typography.Text strong>
-              {report.title || (report.pipeline_id ? `Pipeline #${report.pipeline_id}` : `Отчёт ${report.id.slice(0, 8)}`)}
-            </Typography.Text>
+            <Typography.Text strong>{reportTitle(report)}</Typography.Text>
           )}
           <br />
           <Typography.Text type="secondary" className="mono">{report.id.slice(0, 8)}</Typography.Text>
@@ -126,27 +129,29 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
       ),
     },
     {
-      title: 'Статус',
+      title: t('reports.status'),
       dataIndex: 'status',
       key: 'status',
       width: 150,
       sorter: true,
       sortOrder: columnSortOrder('status'),
       render: (_, report) => {
-        if (report.status === 'ready') return <Tag color="green">Готов</Tag>;
-        if (report.status === 'archiving') return <Tag color="gold">Архивирование</Tag>;
-        if (report.status === 'restoring') return <Tag icon={<LoadingOutlined />} color="blue">Распаковка</Tag>;
+        if (report.status === 'ready') return <Tag color="green">{t('reports.ready')}</Tag>;
+        if (report.status === 'archiving') return <Tag color="gold">{t('reports.archivingStatus')}</Tag>;
+        if (report.status === 'restoring') {
+          return <Tag icon={<LoadingOutlined />} color="blue">{t('reports.restoringStatus')}</Tag>;
+        }
         return (
-          <Tooltip title={report.restore_error || 'Отчёт хранится в сжатом архиве'}>
+          <Tooltip title={report.restore_error || t('reports.archivedTooltip')}>
             <Button size="small" icon={<CloudDownloadOutlined />} onClick={() => void restore(report)}>
-              Восстановить
+              {t('reports.restore')}
             </Button>
           </Tooltip>
         );
       },
     },
     {
-      title: 'Проект',
+      title: t('reports.project'),
       dataIndex: 'project_slug',
       width: 160,
       sorter: true,
@@ -154,7 +159,7 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
       render: (slug: string) => projects.find((item) => item.slug === slug)?.name ?? slug,
     },
     {
-      title: 'Ветка / commit',
+      title: t('reports.branchCommit'),
       dataIndex: 'branch',
       key: 'branch',
       width: 190,
@@ -162,13 +167,15 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
       sortOrder: columnSortOrder('branch'),
       render: (_, report) => (
         <div>
-          {report.branch ? <Tag color="blue">{report.branch}</Tag> : <Typography.Text type="secondary">Без ветки</Typography.Text>}
+          {report.branch
+            ? <Tag color="blue">{report.branch}</Tag>
+            : <Typography.Text type="secondary">{t('reports.noBranch')}</Typography.Text>}
           {report.commit_sha && <Typography.Text type="secondary" className="mono">{report.commit_sha.slice(0, 8)}</Typography.Text>}
         </div>
       ),
     },
     {
-      title: 'Создан',
+      title: t('reports.created'),
       dataIndex: 'created_at',
       width: 165,
       sorter: true,
@@ -176,21 +183,21 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
       render: formatDate,
     },
     {
-      title: 'Истекает',
+      title: t('reports.expires'),
       dataIndex: 'expires_at',
       width: 165,
       sorter: true,
       sortOrder: columnSortOrder('expires_at'),
-      render: (value: string | null) => value ? formatDate(value) : <Tag color="green">Бессрочно</Tag>,
+      render: (value: string | null) => value ? formatDate(value) : <Tag color="green">{t('common.indefinite')}</Tag>,
     },
     {
-      title: 'На диске',
+      title: t('reports.disk'),
       dataIndex: 'size_bytes',
       width: 120,
       sorter: true,
       sortOrder: columnSortOrder('size_bytes'),
       render: (size: number, report) => (
-        <Tooltip title={`Архив загрузки: ${formatBytes(report.archive_size_bytes)} · файлов: ${report.file_count}`}>
+        <Tooltip title={t('reports.uploadInfo', { size: formatBytes(report.archive_size_bytes), count: report.file_count })}>
           <span>{formatBytes(size)}</span>
         </Tooltip>
       ),
@@ -202,44 +209,47 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
       render: (_, report) => (
         <Space size={4}>
           {report.pipeline_url && (
-            <Tooltip title="Открыть pipeline">
+            <Tooltip title={t('reports.openPipeline')}>
               <Button
                 size="small"
                 href={report.pipeline_url}
                 target="_blank"
                 rel="noopener noreferrer"
                 icon={<ExportOutlined />}
-                aria-label="Открыть pipeline"
+                aria-label={t('reports.openPipeline')}
               />
             </Tooltip>
           )}
-          <Tooltip title={report.status === 'archived' ? 'Скачать отчёт (.tar.gz)' : 'Скачивание доступно после архивирования'}>
+          <Tooltip title={report.status === 'archived' ? t('reports.downloadArchive') : t('reports.downloadAfterArchive')}>
             <Button
               size="small"
               icon={<DownloadOutlined />}
               href={report.status === 'archived' ? `/api/v1/reports/${report.id}/download` : undefined}
               disabled={report.status !== 'archived'}
-              aria-label="Скачать отчёт"
+              aria-label={t('reports.downloadReport')}
             />
           </Tooltip>
-          <Tooltip title={report.status === 'ready' ? 'Архивировать отчёт' : report.status === 'archived' ? 'Отчёт уже архивирован' : 'Дождитесь завершения операции'}>
+          <Tooltip title={report.status === 'ready'
+            ? t('reports.archiveReport')
+            : report.status === 'archived' ? t('reports.alreadyArchived') : t('reports.waitOperation')}
+          >
             <Button
               size="small"
               icon={<FileZipOutlined />}
               onClick={() => void archive(report)}
               disabled={report.status !== 'ready'}
-              aria-label="Архивировать отчёт"
+              aria-label={t('reports.archiveReport')}
             />
           </Tooltip>
           {isAdmin && (
             <Popconfirm
-              title="Удалить отчёт?"
-              okText="Удалить"
+              title={t('reports.deleteTitle')}
+              okText={t('common.delete')}
               okButtonProps={{ danger: true }}
-              cancelText="Отмена"
+              cancelText={t('common.cancel')}
               onConfirm={() => remove(report)}
             >
-              <Button size="small" danger icon={<DeleteOutlined />} aria-label="Удалить отчёт" />
+              <Button size="small" danger icon={<DeleteOutlined />} aria-label={t('common.delete')} />
             </Popconfirm>
           )}
         </Space>
@@ -252,7 +262,7 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
     pageSize,
     total: reports.total,
     showSizeChanger: true,
-    showTotal: (total) => `Всего: ${total}`,
+    showTotal: (total) => t('reports.total', { total }),
   };
 
   const handleTableChange: TableProps<Report>['onChange'] = (nextPagination, _filters, sorter) => {
@@ -276,16 +286,18 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
     <div>
       <div className="page-heading">
         <div>
-          <Typography.Title level={2}>{selectedProject ? `Отчёты: ${selectedProject.name}` : 'Отчёты'}</Typography.Title>
-          <Typography.Text type="secondary">История запусков и постоянные ссылки на результаты</Typography.Text>
+          <Typography.Title level={2}>
+            {selectedProject ? t('reports.projectTitle', { name: selectedProject.name }) : t('reports.title')}
+          </Typography.Title>
+          <Typography.Text type="secondary">{t('reports.subtitle')}</Typography.Text>
         </div>
-        <Button icon={<ReloadOutlined />} onClick={() => void load()} aria-label="Обновить отчёты" />
+        <Button icon={<ReloadOutlined />} onClick={() => void load()} aria-label={t('reports.refresh')} />
       </div>
       <Space wrap className="filters">
         <Select
           allowClear
           showSearch
-          placeholder="Все проекты"
+          placeholder={t('reports.allProjects')}
           value={project}
           onChange={(value) => {
             onProjectChange(value);
@@ -296,7 +308,7 @@ export function Reports({ refreshKey, onChanged, isAdmin, project, onProjectChan
         />
         <Input.Search
           allowClear
-          placeholder="Точное название ветки"
+          placeholder={t('reports.exactBranch')}
           onSearch={(value) => {
             setBranch(value || undefined);
             setPage(1);

@@ -74,7 +74,7 @@ async def test_tar_file_limit_stops_extraction(project_with_token):
         settings.max_files_per_report = 1
     report_id = str(uuid.uuid4())
 
-    with pytest.raises(StorageError, match="больше 1 файлов"):
+    with pytest.raises(StorageError, match="more than 1 files"):
         await store_report(
             UploadFile(filename="report.tar", file=buffer),
             project.slug,

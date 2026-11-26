@@ -1,4 +1,5 @@
 import { Alert, Modal, Typography } from 'antd';
+import { useTranslation } from 'react-i18next';
 import type { Project } from '../types';
 
 interface CiModalProps {
@@ -7,17 +8,18 @@ interface CiModalProps {
 }
 
 export function CiModal({ project, onClose }: CiModalProps) {
+  const { t } = useTranslation();
   if (!project) return null;
   const snippet = `allure_hub_upload:
   stage: deploy
   image: alpine:3.21
-  needs: [allure_report] # замените на джобу генерации отчёта
+  needs: [allure_report] # ${t('ci.needsComment')}
   variables:
     ALLURE_HUB_URL: "${window.location.origin}"
     ALLURE_HUB_PROJECT: "${project.slug}"
   script:
     - apk add --no-cache curl zip
-    - zip -qr allure-report.zip allure-report # замените на путь артефакта вашей джобы генерации
+    - zip -qr allure-report.zip allure-report # ${t('ci.zipComment')}
     - |
       curl --fail --show-error --retry 3 --retry-all-errors \\
         -H "Authorization: Bearer $ALLURE_HUB_TOKEN" \\
@@ -33,13 +35,13 @@ export function CiModal({ project, onClose }: CiModalProps) {
       <Alert
         type="warning"
         showIcon
-        message="Создайте masked CI/CD-переменную ALLURE_HUB_TOKEN с токеном проекта. Не записывайте токен в репозиторий."
+        message={t('ci.tokenWarning')}
       />
       <Typography.Paragraph type="secondary" className="ci-description">
-        GitLab сам скачивает артефакты джобы из needs в рабочую директорию, джоба только упаковывает их и отправляет в Hub.
+        {t('ci.description')}
       </Typography.Paragraph>
       <Typography.Paragraph copyable={{ text: snippet }} className="copy-snippet">
-        Скопировать джобу
+        {t('ci.copy')}
       </Typography.Paragraph>
       <pre className="code-block">{snippet}</pre>
     </Modal>

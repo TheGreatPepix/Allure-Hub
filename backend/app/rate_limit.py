@@ -37,5 +37,5 @@ class SlidingWindowRateLimiter:
             return True
 
 
-# Не более 10 ручных архиваций в час с одного IP.
+# No more than 10 manual archive operations per hour from one IP.
 archive_rate_limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=3600)

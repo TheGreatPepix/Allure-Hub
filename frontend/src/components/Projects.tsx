@@ -23,6 +23,7 @@ import {
   message,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { useTranslation } from 'react-i18next';
 import { api } from '../api';
 import { formatBytes, formatDate } from '../format';
 import type { Project, ProjectWithToken } from '../types';
@@ -43,6 +44,7 @@ interface ProjectFormValues {
 }
 
 export function Projects({ refreshKey, onChanged, isAdmin, onOpenReports }: ProjectsProps) {
+  const { t } = useTranslation();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -97,14 +99,14 @@ export function Projects({ refreshKey, onChanged, isAdmin, onOpenReports }: Proj
             max_reports: values.max_reports,
           }),
         });
-        message.success('Настройки проекта сохранены');
+        message.success(t('projects.saved'));
       } else {
         const result = await api<ProjectWithToken>('/projects', {
           method: 'POST',
           body: JSON.stringify(values),
         });
         setIssuedToken({ token: result.token, name: result.project.name });
-        message.success('Проект создан');
+        message.success(t('projects.created'));
       }
       setFormOpen(false);
       await load();
@@ -128,7 +130,7 @@ export function Projects({ refreshKey, onChanged, isAdmin, onOpenReports }: Proj
   const remove = async (project: Project) => {
     try {
       await api<void>(`/projects/${project.slug}`, { method: 'DELETE' });
-      message.success('Проект и его отчёты удалены');
+      message.success(t('projects.deleted'));
       await load();
       onChanged();
     } catch (error) {
@@ -138,7 +140,7 @@ export function Projects({ refreshKey, onChanged, isAdmin, onOpenReports }: Proj
 
   const columns: ColumnsType<Project> = [
     {
-      title: 'Проект',
+      title: t('projects.project'),
       dataIndex: 'name',
       render: (name: string, project) => (
         <div>
@@ -151,7 +153,7 @@ export function Projects({ refreshKey, onChanged, isAdmin, onOpenReports }: Proj
       ),
     },
     {
-      title: 'Отчёты',
+      title: t('projects.reports'),
       dataIndex: 'report_count',
       width: 110,
       render: (count: number, project) => (
@@ -161,29 +163,31 @@ export function Projects({ refreshKey, onChanged, isAdmin, onOpenReports }: Proj
           icon={<HistoryOutlined />}
           onClick={() => onOpenReports(project.slug)}
           className="report-count-link"
-          aria-label={`Открыть отчёты проекта ${project.name}`}
+          aria-label={t('projects.openReports', { name: project.name })}
         >
           {count}
         </Button>
       ),
     },
     {
-      title: 'Объём',
+      title: t('projects.size'),
       dataIndex: 'size_bytes',
       width: 120,
       render: formatBytes,
     },
     {
-      title: 'Последний запуск',
+      title: t('projects.latestRun'),
       dataIndex: 'latest_report_at',
       width: 170,
       render: formatDate,
     },
     {
-      title: 'Хранение',
+      title: t('projects.retention'),
       dataIndex: 'retention_days',
       width: 140,
-      render: (days: number | null) => days === null ? 'По умолчанию' : days === 0 ? 'Бессрочно' : `${days} дн.`,
+      render: (days: number | null) => days === null
+        ? t('common.default')
+        : days === 0 ? t('common.indefinite') : t('common.daysShort', { count: days }),
     },
     {
       title: '',
@@ -191,31 +195,31 @@ export function Projects({ refreshKey, onChanged, isAdmin, onOpenReports }: Proj
       width: 265,
       render: (_, project) => (
         <Space size={4} wrap>
-          <Tooltip title="Показать GitLab CI джобу">
+          <Tooltip title={t('projects.showCi')}>
             <Button size="small" icon={<CodeOutlined />} onClick={() => setCiProject(project)}>CI</Button>
           </Tooltip>
           {isAdmin && (
             <>
-              <Tooltip title="Изменить настройки">
+              <Tooltip title={t('projects.editSettings')}>
                 <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(project)} />
               </Tooltip>
               <Popconfirm
-                title="Перевыпустить токен?"
-                description="Старый токен сразу перестанет работать."
-                okText="Перевыпустить"
-                cancelText="Отмена"
+                title={t('projects.rotateTitle')}
+                description={t('projects.rotateDescription')}
+                okText={t('projects.rotate')}
+                cancelText={t('common.cancel')}
                 onConfirm={() => rotateToken(project)}
               >
-                <Tooltip title="Перевыпустить токен">
-                  <Button size="small" danger icon={<StopOutlined />} aria-label="Перевыпустить токен" />
+                <Tooltip title={t('projects.rotate')}>
+                  <Button size="small" danger icon={<StopOutlined />} aria-label={t('projects.rotate')} />
                 </Tooltip>
               </Popconfirm>
               <Popconfirm
-                title="Удалить проект?"
-                description="Все сохранённые отчёты будут удалены безвозвратно."
-                okText="Удалить"
+                title={t('projects.deleteTitle')}
+                description={t('projects.deleteDescription')}
+                okText={t('common.delete')}
                 okButtonProps={{ danger: true }}
-                cancelText="Отмена"
+                cancelText={t('common.cancel')}
                 onConfirm={() => remove(project)}
               >
                 <Button size="small" danger icon={<DeleteOutlined />} />
@@ -231,12 +235,16 @@ export function Projects({ refreshKey, onChanged, isAdmin, onOpenReports }: Proj
     <div>
       <div className="page-heading">
         <div>
-          <Typography.Title level={2}>Проекты</Typography.Title>
-          <Typography.Text type="secondary">Проекты, токены загрузки и правила хранения</Typography.Text>
+          <Typography.Title level={2}>{t('projects.title')}</Typography.Title>
+          <Typography.Text type="secondary">{t('projects.subtitle')}</Typography.Text>
         </div>
         <Space>
-          <Button icon={<ReloadOutlined />} onClick={() => void load()} aria-label="Обновить проекты" />
-          {isAdmin && <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Новый проект</Button>}
+          <Button icon={<ReloadOutlined />} onClick={() => void load()} aria-label={t('projects.refresh')} />
+          {isAdmin && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+              {t('projects.newProject')}
+            </Button>
+          )}
         </Space>
       </div>
       <Table
@@ -246,63 +254,63 @@ export function Projects({ refreshKey, onChanged, isAdmin, onOpenReports }: Proj
         dataSource={projects}
         pagination={false}
         scroll={{ x: 950 }}
-        locale={{ emptyText: 'Создайте первый проект, чтобы подключить автотесты' }}
+        locale={{ emptyText: t('projects.empty') }}
         className="panel-table"
         size="middle"
       />
 
       <Modal
         open={formOpen}
-        title={editing ? 'Настройки проекта' : 'Новый проект'}
-        okText={editing ? 'Сохранить' : 'Создать'}
-        cancelText="Отмена"
+        title={editing ? t('projects.editTitle') : t('projects.newProject')}
+        okText={editing ? t('common.save') : t('common.create')}
+        cancelText={t('common.cancel')}
         confirmLoading={saving}
         onOk={() => void submit()}
         onCancel={() => setFormOpen(false)}
       >
         <Form form={form} layout="vertical" requiredMark={false}>
-          <Form.Item name="name" label="Название" rules={[{ required: true, message: 'Введите название' }]}>
+          <Form.Item name="name" label={t('projects.name')} rules={[{ required: true, message: t('projects.enterName') }]}>
             <Input placeholder="Autotests" maxLength={200} />
           </Form.Item>
           <Form.Item
             name="slug"
-            label="Slug для API"
-            extra="Строчные латинские буквы, цифры и дефис. После создания не меняется."
+            label={t('projects.slug')}
+            extra={t('projects.slugExtra')}
             rules={[
-              { required: true, message: 'Введите slug' },
-              { pattern: /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, message: 'Недопустимый slug' },
+              { required: true, message: t('projects.enterSlug') },
+              { pattern: /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/, message: t('projects.invalidSlug') },
             ]}
           >
             <Input placeholder="autotests" disabled={Boolean(editing)} maxLength={64} />
           </Form.Item>
           <Form.Item
             name="retention_days"
-            label="Срок хранения, дней"
-            extra="Пусто: глобальное значение. 0: хранить бессрочно."
+            label={t('projects.retentionLabel')}
+            extra={t('projects.retentionExtra')}
           >
-            <InputNumber min={0} max={3650} precision={0} className="full-width" placeholder="По умолчанию" />
+            <InputNumber min={0} max={3650} precision={0} className="full-width" placeholder={t('common.default')} />
           </Form.Item>
           <Form.Item
             name="max_reports"
-            label="Максимум отчётов"
-            extra="Пусто: глобальное значение. 0: без ограничения. Старые удаляются автоматически."
+            label={t('projects.maxReports')}
+            extra={t('projects.maxReportsExtra')}
           >
-            <InputNumber min={0} max={100000} precision={0} className="full-width" placeholder="По умолчанию" />
+            <InputNumber min={0} max={100000} precision={0} className="full-width" placeholder={t('common.default')} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
         open={Boolean(issuedToken)}
-        title="Токен проекта"
-        footer={<Button type="primary" onClick={() => setIssuedToken(null)}>Готово</Button>}
+        title={t('projects.tokenTitle')}
+        footer={<Button type="primary" onClick={() => setIssuedToken(null)}>{t('common.done')}</Button>}
         onCancel={() => setIssuedToken(null)}
       >
         <Alert
           type="warning"
           showIcon
-          message={`Сохраните токен для ${issuedToken?.name ?? 'проекта'} сейчас`}
-          description="Он показывается только один раз. В базе хранится только его хеш."
+          message={t('projects.saveToken', { name: issuedToken?.name ?? t('projects.fallbackProject') })}
+          description={t('projects.tokenDescription')}
         />
         <Typography.Paragraph copyable={{ text: issuedToken?.token }} className="token-value">
           {issuedToken?.token}

@@ -30,7 +30,7 @@ class FileExecutor:
 
     async def run(self, function: Callable[..., T], *args: object) -> T:
         if self.full:
-            raise FileQueueFull("Очередь файловых операций заполнена")
+            raise FileQueueFull("The file operation queue is full")
         self._pending += 1
         try:
             future = asyncio.get_running_loop().run_in_executor(

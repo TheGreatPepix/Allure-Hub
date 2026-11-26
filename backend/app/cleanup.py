@@ -32,7 +32,7 @@ async def delete_reports(
         for report, _ in reports:
             await session.refresh(report)
             if ReportStatus(report.status) in ACTIVE_STATUSES:
-                raise ReportBusy(f"Отчёт {report.id} сейчас архивируется или восстанавливается")
+                raise ReportBusy(f"Report {report.id} is currently being archived or restored")
         for report, _ in reports:
             await session.delete(report)
         await session.commit()

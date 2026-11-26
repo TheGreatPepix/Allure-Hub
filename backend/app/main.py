@@ -93,7 +93,7 @@ def _read_html(path) -> str:
 
 def _with_hub_link(html: str) -> str:
     link = (
-        '<a href="/" aria-label="Вернуться в Allure Hub" '
+        '<a href="/" aria-label="Back to Allure Hub" '
         'style="position:fixed;right:18px;bottom:18px;z-index:99999;'
         "padding:10px 16px;border-radius:8px;background:#5b5bd6;color:#fff;"
         'font:600 14px sans-serif;text-decoration:none;box-shadow:0 4px 16px #0003">'
@@ -128,7 +128,7 @@ async def serve_report(report_id: str, request: Request, file_path: str = "") ->
     try:
         uuid.UUID(report_id)
     except ValueError as error:
-        raise HTTPException(status_code=404, detail="Отчёт не найден") from error
+        raise HTTPException(status_code=404, detail="Report not found") from error
 
     async with SessionLocal() as session:
         result = await session.execute(
@@ -138,7 +138,7 @@ async def serve_report(report_id: str, request: Request, file_path: str = "") ->
         )
         row = result.one_or_none()
         if row is None:
-            raise HTTPException(status_code=404, detail="Отчёт не найден")
+            raise HTTPException(status_code=404, detail="Report not found")
         report, project_slug = row
         report_status = ReportStatus(report.status)
         if report_status == ReportStatus.READY and not file_path:
@@ -160,14 +160,14 @@ async def serve_report(report_id: str, request: Request, file_path: str = "") ->
             except FileQueueFull as error:
                 raise HTTPException(
                     status_code=503,
-                    detail="Очередь восстановления заполнена. Попробуйте позже.",
+                    detail="The restore queue is full. Try again later.",
                 ) from error
         return HTMLResponse(
             """<!doctype html><html lang="ru"><head><meta charset="utf-8">
-            <meta http-equiv="refresh" content="2"><title>Восстановление отчёта</title></head>
+            <meta http-equiv="refresh" content="2"><title>Report restore</title></head>
             <body style="font-family:sans-serif;display:grid;place-items:center;min-height:100vh">
-            <div><h2>Отчёт распаковывается…</h2><p>Страница обновится автоматически.</p>
-            <a href="/">← Вернуться в Allure Hub</a></div></body></html>""",
+            <div><h2>Extracting the report…</h2><p>This page will refresh automatically.</p>
+            <a href="/">← Back to Allure Hub</a></div></body></html>""",
             status_code=202,
         )
 
@@ -179,7 +179,7 @@ async def serve_report(report_id: str, request: Request, file_path: str = "") ->
             file_path,
         )
     except ValueError as error:
-        raise HTTPException(status_code=404, detail="Файл не найден") from error
+        raise HTTPException(status_code=404, detail="File not found") from error
 
     headers = {
         "X-Content-Type-Options": "nosniff",
@@ -193,7 +193,7 @@ async def serve_report(report_id: str, request: Request, file_path: str = "") ->
             return HTMLResponse(_with_hub_link(html), headers=headers)
         return FileResponse(requested_file, headers=headers)
     if not compressed_exists:
-        raise HTTPException(status_code=404, detail="Файл не найден")
+        raise HTTPException(status_code=404, detail="File not found")
 
     media_type = mimetypes.guess_type(requested_file.name)[0] or "application/octet-stream"
     headers["Vary"] = "Accept-Encoding"

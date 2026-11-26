@@ -1,3 +1,5 @@
+import i18n from './i18n';
+
 let token = '';
 
 export function setAdminToken(value: string) {
@@ -14,7 +16,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   const response = await fetch(`/api/v1${path}`, { ...options, headers });
   if (response.status === 401) window.dispatchEvent(new Event('allure-hub:unauthorized'));
   if (!response.ok) {
-    let detail = `Ошибка запроса (${response.status})`;
+    let detail = i18n.t('errors.request', { status: response.status });
     try {
       const body = await response.json();
       if (typeof body.detail === 'string') detail = body.detail;

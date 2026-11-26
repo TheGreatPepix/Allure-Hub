@@ -48,7 +48,7 @@ class ReportTaskManager:
                     logger.debug("Skipping restore of report %s, status is %s", report_id, status)
                     return status
                 if file_executor.full:
-                    raise FileQueueFull("Очередь восстановления заполнена")
+                    raise FileQueueFull("The restore queue is full")
                 report.status = ReportStatus.RESTORING
                 report.restore_error = None
                 await session.commit()
@@ -78,7 +78,7 @@ class ReportTaskManager:
                     logger.debug("Skipping archive of report %s, restore is in progress", report_id)
                     return status
                 if file_executor.full:
-                    raise FileQueueFull("Очередь архивации заполнена")
+                    raise FileQueueFull("The archive queue is full")
                 report.status = ReportStatus.ARCHIVING
                 report.restore_error = None
                 await session.commit()

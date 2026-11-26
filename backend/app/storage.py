@@ -53,7 +53,7 @@ async def save_upload(upload: UploadFile, destination: Path, max_size: int) -> i
             while chunk := await upload.read(1024 * 1024):
                 size += len(chunk)
                 if size > max_size:
-                    raise UploadTooLarge("Размер сжатого архива превышает лимит")
+                    raise UploadTooLarge("Compressed archive exceeds the size limit")
                 await output.write(chunk)
     except Exception:
         await asyncio.to_thread(destination.unlink, missing_ok=True)
@@ -62,26 +62,26 @@ async def save_upload(upload: UploadFile, destination: Path, max_size: int) -> i
         await upload.close()
     if size == 0:
         await asyncio.to_thread(destination.unlink, missing_ok=True)
-        raise StorageError("Архив пуст")
+        raise StorageError("Archive is empty")
     return size
 
 
 def _validate_member_path(name: str) -> None:
     if "\x00" in name:
-        raise StorageError("Архив содержит некорректный путь")
+        raise StorageError("Archive contains an invalid path")
     normalized = name.replace("\\", "/")
     path = PurePosixPath(normalized)
     if normalized in ("", "."):
         return
     if path.is_absolute() or ".." in path.parts:
-        raise StorageError(f"Небезопасный путь в архиве: {name}")
+        raise StorageError(f"Unsafe path in archive: {name}")
 
 
 def _check_limits(size: int, count: int, max_size: int, max_count: int) -> None:
     if count > max_count:
-        raise StorageError(f"В архиве больше {max_count} файлов")
+        raise StorageError(f"Archive contains more than {max_count} files")
     if size > max_size:
-        raise StorageError("Размер распакованного отчёта превышает лимит")
+        raise StorageError("Extracted report exceeds the size limit")
 
 
 def _select_report_root(staging: Path) -> None:
@@ -97,7 +97,9 @@ def _select_report_root(staging: Path) -> None:
         elif len(indexes) == 1:
             report_root = indexes[0].parent
         else:
-            raise StorageError("В архиве не найден однозначный Allure-отчёт с index.html")
+            raise StorageError(
+                "Could not find an unambiguous Allure report with index.html in the archive"
+            )
 
         selected = staging.with_name(f"{staging.name}-selected")
         report_root.replace(selected)
@@ -129,7 +131,7 @@ def _extract(archive: Path, staging: Path, max_size: int, max_count: int) -> Ext
             for member in bundle:
                 _validate_member_path(member.name)
                 if not (member.isreg() or member.isdir()):
-                    raise StorageError("Ссылки и специальные файлы в архиве запрещены")
+                    raise StorageError("Links and special files are not allowed in archives")
                 if member.isreg():
                     file_count += 1
                     total_size += member.size
@@ -142,14 +144,14 @@ def _extract(archive: Path, staging: Path, max_size: int, max_count: int) -> Ext
             for member in bundle.infolist():
                 _validate_member_path(member.filename)
                 if stat.S_ISLNK(member.external_attr >> 16):
-                    raise StorageError("Ссылки в архиве запрещены")
+                    raise StorageError("Links are not allowed in archives")
                 if not member.is_dir():
                     file_count += 1
                     total_size += member.file_size
                     _check_limits(total_size, file_count, max_size, max_count)
                 bundle.extract(member, staging)
     else:
-        raise StorageError("Ожидается tar.gz, tar или zip архив")
+        raise StorageError("Expected a tar.gz, tar, or zip archive")
 
     _select_report_root(staging)
     _remove_unused_files(staging)
@@ -191,7 +193,7 @@ async def store_report(
         def move_report() -> None:
             destination.parent.mkdir(parents=True, exist_ok=True)
             if destination.exists():
-                raise StorageError("Отчёт с таким идентификатором уже существует")
+                raise StorageError("A report with this ID already exists")
             staging.replace(destination)
 
         await asyncio.to_thread(move_report)
@@ -203,7 +205,7 @@ async def store_report(
         RuntimeError,
         NotImplementedError,
     ) as error:
-        raise StorageError(f"Не удалось распаковать архив: {error}") from error
+        raise StorageError(f"Failed to extract archive: {error}") from error
     finally:
         try:
             await asyncio.to_thread(archive.unlink, missing_ok=True)
@@ -261,10 +263,10 @@ def _restore_archive(archive: Path, staging: Path, destination: Path) -> int:
         for member in bundle:
             _validate_member_path(member.name)
             if not (member.isreg() or member.isdir()):
-                raise StorageError("Архив отчёта содержит неподдерживаемые файлы")
+                raise StorageError("Report archive contains unsupported files")
             bundle.extract(member, staging, filter="data")
     if not (staging / "index.html").is_file():
-        raise StorageError("Архив отчёта повреждён: не найден index.html")
+        raise StorageError("Report archive is corrupted: index.html not found")
     if destination.exists():
         shutil.rmtree(destination)
     staging.replace(destination)

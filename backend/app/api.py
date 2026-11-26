@@ -91,7 +91,7 @@ async def get_project(session: AsyncSession, slug: str) -> Project:
     result = await session.execute(select(Project).where(Project.slug == slug))
     project = result.scalar_one_or_none()
     if project is None:
-        raise HTTPException(status_code=404, detail="Проект не найден")
+        raise HTTPException(status_code=404, detail="Project not found")
     return project
 
 
@@ -189,7 +189,7 @@ async def create_project(payload: ProjectCreate, session: Session) -> ProjectWit
     except Exception as error:
         await session.rollback()
         if "unique" in str(error).lower():
-            raise HTTPException(status_code=409, detail="Такой slug уже занят") from error
+            raise HTTPException(status_code=409, detail="This slug is already in use") from error
         raise
     await session.refresh(project)
     return ProjectWithToken(project=ProjectOut.model_validate(project), token=token)
@@ -228,7 +228,7 @@ async def delete_project(slug: str, session: Session) -> None:
         if active_reports:
             raise HTTPException(
                 status_code=409,
-                detail="Дождитесь завершения архивации и восстановления отчётов проекта",
+                detail="Wait for all project report archive and restore operations to finish",
             )
         await session.delete(project)
         await session.commit()
@@ -259,14 +259,14 @@ async def upload_report(
     pipeline_url: Annotated[str | None, Form(max_length=2000)] = None,
 ) -> UploadResponse:
     if not credentials or credentials.scheme.lower() != "bearer":
-        raise HTTPException(status_code=401, detail="Укажите токен проекта")
+        raise HTTPException(status_code=401, detail="Project token is required")
     project = await get_project(session, slug)
     valid_project_token = hmac.compare_digest(
         hash_token(credentials.credentials), project.token_hash
     )
     valid_admin_token = hmac.compare_digest(credentials.credentials, get_settings().admin_token)
     if not valid_project_token and not valid_admin_token:
-        raise HTTPException(status_code=401, detail="Недействительный токен загрузки")
+        raise HTTPException(status_code=401, detail="Invalid upload token")
 
     report_id = str(uuid.uuid4())
     app_settings = await get_app_settings(session)
@@ -275,7 +275,7 @@ async def upload_report(
     except FileQueueFull as error:
         raise HTTPException(
             status_code=503,
-            detail="Очередь обработки отчётов заполнена. Попробуйте позже.",
+            detail="The report processing queue is full. Try again later.",
         ) from error
     except UploadTooLarge as error:
         raise HTTPException(status_code=413, detail=str(error)) from error
@@ -381,7 +381,7 @@ async def get_report(report_id: str, session: Session) -> ReportOut:
     )
     row = result.one_or_none()
     if row is None:
-        raise HTTPException(status_code=404, detail="Отчёт не найден")
+        raise HTTPException(status_code=404, detail="Report not found")
     report, project_slug = row
     return report_out(report, project_slug)
 
@@ -395,16 +395,16 @@ async def download_report(report_id: str, session: Session) -> FileResponse:
     )
     row = result.one_or_none()
     if row is None:
-        raise HTTPException(status_code=404, detail="Отчёт не найден")
+        raise HTTPException(status_code=404, detail="Report not found")
     report, project_slug = row
     if ReportStatus(report.status) != ReportStatus.ARCHIVED:
         raise HTTPException(
             status_code=409,
-            detail="Скачивание доступно только для заархивированного отчёта",
+            detail="Downloads are available only for archived reports",
         )
     archive = report_archive_path(project_slug, report_id)
     if not await asyncio.to_thread(archive.is_file):
-        raise HTTPException(status_code=404, detail="Архив отчёта не найден")
+        raise HTTPException(status_code=404, detail="Report archive not found")
     return FileResponse(
         archive,
         media_type="application/gzip",
@@ -432,16 +432,16 @@ async def archive_report(report_id: str, request: Request) -> ReportStatusRespon
         logger.warning("Archive rate limit exceeded for IP %s", ip)
         raise HTTPException(
             status_code=429,
-            detail="Слишком много запросов архивации (не более 10 в час). Попробуйте позже.",
+            detail="Too many archive requests (maximum 10 per hour). Try again later.",
         )
     try:
         report_status = await report_task_manager.start_archive(report_id)
     except LookupError as error:
-        raise HTTPException(status_code=404, detail="Отчёт не найден") from error
+        raise HTTPException(status_code=404, detail="Report not found") from error
     except FileQueueFull as error:
         raise HTTPException(
             status_code=503,
-            detail="Очередь архивации заполнена. Попробуйте позже.",
+            detail="The archive queue is full. Try again later.",
         ) from error
     return ReportStatusResponse(
         report_id=report_id,
@@ -459,11 +459,11 @@ async def restore_report(report_id: str) -> ReportStatusResponse:
     try:
         report_status = await report_task_manager.start_restore(report_id)
     except LookupError as error:
-        raise HTTPException(status_code=404, detail="Отчёт не найден") from error
+        raise HTTPException(status_code=404, detail="Report not found") from error
     except FileQueueFull as error:
         raise HTTPException(
             status_code=503,
-            detail="Очередь восстановления заполнена. Попробуйте позже.",
+            detail="The restore queue is full. Try again later.",
         ) from error
     return ReportStatusResponse(
         report_id=report_id,
@@ -481,14 +481,14 @@ async def remove_report_endpoint(report_id: str, session: Session) -> None:
     )
     row = result.one_or_none()
     if row is None:
-        raise HTTPException(status_code=404, detail="Отчёт не найден")
+        raise HTTPException(status_code=404, detail="Report not found")
     report, project_slug = row
     try:
         await delete_report(session, report, project_slug)
     except ReportBusy as error:
         raise HTTPException(
             status_code=409,
-            detail="Дождитесь завершения архивации или восстановления отчёта",
+            detail="Wait for the report archive or restore operation to finish",
         ) from error
 
 
