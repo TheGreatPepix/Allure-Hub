@@ -1,0 +1,27 @@
+.allure_hub_upload:
+  image: alpine:3.21
+  variables:
+    ALLURE_HUB_ARTIFACT_JOB: allure_report
+  script:
+    - apk add --no-cache curl jq
+    - |
+      ARTIFACT_JOB_ID=$(curl --fail --show-error --retry 3 --retry-all-errors \
+        -H "JOB-TOKEN: $CI_JOB_TOKEN" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/pipelines/$CI_PIPELINE_ID/jobs?per_page=100" \
+        | jq -r --arg job_name "$ALLURE_HUB_ARTIFACT_JOB" \
+          'map(select(.name == $job_name)) | .[0].id // empty')
+      test -n "$ARTIFACT_JOB_ID"
+    - |
+      curl --fail --show-error --retry 3 --retry-all-errors \
+        -H "JOB-TOKEN: $CI_JOB_TOKEN" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/$ARTIFACT_JOB_ID/artifacts" \
+        --output allure-artifacts.zip
+    - |
+      curl --fail --show-error --retry 3 --retry-all-errors \
+        -H "Authorization: Bearer $ALLURE_HUB_TOKEN" \
+        -F "file=@allure-artifacts.zip" \
+        -F "branch=$CI_COMMIT_REF_NAME" \
+        -F "commit_sha=$CI_COMMIT_SHA" \
+        -F "pipeline_id=$CI_PIPELINE_ID" \
+        -F "pipeline_url=$CI_PIPELINE_URL" \
+        "$ALLURE_HUB_URL/api/v1/projects/$ALLURE_HUB_PROJECT/reports"

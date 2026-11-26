@@ -1,0 +1,35 @@
+services:
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      ALLURE_HUB_ADMIN_TOKEN: ${ALLURE_HUB_ADMIN_TOKEN:?Set ALLURE_HUB_ADMIN_TOKEN in .env}
+      ALLURE_HUB_PUBLIC_URL: ${ALLURE_HUB_PUBLIC_URL:-http://localhost:8080}
+      ALLURE_HUB_FILE_WORKERS: ${ALLURE_HUB_FILE_WORKERS:-2}
+      ALLURE_HUB_FILE_QUEUE_SIZE: ${ALLURE_HUB_FILE_QUEUE_SIZE:-8}
+      ALLURE_HUB_TEMP_MAX_AGE_SECONDS: ${ALLURE_HUB_TEMP_MAX_AGE_SECONDS:-86400}
+    volumes:
+      - allure-db:/data/db
+      - allure-reports:/data/reports
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${ALLURE_HUB_PORT:-8080}:80"
+      - "${ALLURE_HUB_TLS_PORT:-443}:443"
+    volumes:
+      - ./nginx:/etc/nginx/ssl:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  allure-db:
+  allure-reports:
